@@ -1,6 +1,6 @@
 # KDB-FeedLab
 
-KDB-FeedLab is a portfolio-scale, kdb-style market-data plant that simulates FIX feeds, parses and normalizes ticks through a feedhandler, publishes through a tickerplant, maintains RDB/HDB state, reconstructs L2 order books, and exposes the system through gateway APIs and a live dashboard.
+A portfolio-scale, kdb-style market-data plant that simulates FIX feeds, parses and normalizes ticks through a feedhandler, publishes through a tickerplant, maintains RDB/HDB state, reconstructs L2 order books, and exposes the system through gateway APIs and a live dashboard.
 
 It is built to demonstrate the architecture and engineering concerns behind real market-data infrastructure: durability, fanout, data quality, latency, monitoring, gateway access, and columnar analytics.
 
@@ -31,6 +31,19 @@ flowchart LR
     E --> F
     F --> G["Live Dashboard"]
 ```
+
+## Component Summary
+
+| Component | What it does |
+| --- | --- |
+| **FIX Feed Simulator** | Generates FIX-like bid, ask, and trade messages with sequence numbers, prices, sizes, and source timestamps. It also injects occasional sequence skips so the reliability layer has realistic gaps to detect. |
+| **Feedhandler** | Parses raw FIX tag/value messages into normalized `MarketEvent` records. It validates sequence ordering, logs gaps, drops duplicates, and keeps publishing valid newer messages in lenient mode. |
+| **Tickerplant** | Writes every normalized event to a durable JSONL log before publishing it to subscribers. It models the fanout and replay foundation used in kdb-style market-data plants. |
+| **RDB** | Maintains hot intraday state such as latest quotes, recent trades, L2 books, and latency samples. It is the realtime store backing the dashboard and gateway live snapshot. |
+| **HDB** | Persists RDB data across restarts using SQLite in the runnable demo. It represents the historical store that a production kdb system would usually implement as partitioned on-disk tables. |
+| **Gateway API** | Exposes stable HTTP endpoints for live snapshots, HDB queries, EOD writedown, and benchmarks. It decouples the dashboard from internal RDB/HDB/tickerplant implementation details. |
+| **Dashboard** | Visualizes pipeline throughput, operations health, sequence gaps, latency percentiles, L2 book state, HDB counts, and q/pandas/NumPy benchmark results. It provides a live view into both market-data flow and system health. |
+| **q Scripts** | Provide q/kdb-style reference implementations for schema, feedhandler, tickerplant, RDB, HDB, gateway, and VWAP benchmark logic. They show how the Python demo maps to actual kdb concepts. |
 
 ## What The Dashboard Shows
 
@@ -164,9 +177,7 @@ This demo uses **lenient mode**:
 - drops duplicate or old messages
 - shows gap count and latest missing ranges in the dashboard
 
-Interview framing:
-
-> Sequence numbers protect stream integrity. Missing one order-book update can corrupt reconstructed state, so the system must detect gaps and either replay, pause, or mark the data degraded.
+Sequence checks protect stream integrity. Missing one incremental quote update can corrupt a reconstructed order book, so the system surfaces gaps as data-quality events instead of silently treating the stream as complete.
 
 ## L2 Order Book Reconstruction
 
@@ -209,6 +220,7 @@ End-to-end source -> RDB
 ```
 
 p50 shows the normal path. p95 and p99 expose tail latency that averages can hide.
+This is useful for monitoring tail risk in the pipeline: a system can look healthy on average while a small percentage of messages are delayed enough to make downstream state stale.
 
 ## Operations Monitor
 
@@ -225,6 +237,7 @@ uptime
 ```
 
 Queue depth is a backpressure signal: if it grows, upstream messages are arriving faster than downstream processing can keep up.
+The monitor keeps operational signals visible without requiring log inspection, making it easier to spot stalls, growing queues, degraded data quality, or unexpected disk growth.
 
 ## Speed Benchmark
 
@@ -253,6 +266,18 @@ sum(price * size) / sum(size)
 ```
 
 Important caveat: the Python parser measures raw FIX parsing, while pandas, NumPy, and q compare analytics on normalized rows. The benchmark is meant to discuss tradeoffs, not claim a perfect apples-to-apples result.
+The goal is to show how the same market-data calculation behaves across common analytics tools while being explicit about what each layer is measuring.
+
+## Design Rationale
+
+- **Tickerplant durability:** events are logged before fanout so downstream consumers have a durable stream to recover or replay from.
+- **RDB/HDB split:** the RDB serves hot intraday state, while the HDB persists historical rows across restarts.
+- **Gateway boundary:** clients use stable APIs instead of coupling directly to RDB, HDB, tickerplant, or feedhandler internals.
+- **Sequence gap detection:** gaps are recorded because ordered market-data streams must be checked for completeness.
+- **Lenient gap mode:** the demo keeps publishing newer messages while clearly marking data quality as degraded.
+- **L2 reconstruction:** quote updates build live depth, spread, and imbalance metrics across symbols.
+- **Latency percentiles:** p95 and p99 reveal tail latency that averages can hide.
+- **Benchmark caveat:** q, pandas, and NumPy are compared on normalized analytics rows; Python parsing measures raw FIX normalization cost.
 
 ## q Scripts
 
@@ -297,7 +322,7 @@ Tests cover:
 - L2 book reconstruction
 - crossed-book cleanup
 
-## Production Extensions
+## Future Work
 
 - FIX session integration with resend requests
 - strict gap mode with book stale-state marking
@@ -307,4 +332,3 @@ Tests cover:
 - authentication and query limits at the gateway
 - metrics export to Prometheus/Grafana
 - real exchange schemas and richer L2/L3 book events
-
