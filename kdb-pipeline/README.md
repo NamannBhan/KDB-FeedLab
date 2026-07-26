@@ -1,8 +1,8 @@
 # FIX to kdb+ Style Market Data Architecture
 
-This is a portfolio-ready market-data plant that shows the path from exchange-style FIX messages through a feedhandler, tickerplant, RDB, HDB, query gateway, and dashboard.
+A market-data plant that shows the path from exchange-style FIX messages through a feedhandler, tickerplant, RDB, HDB, query gateway, and dashboard.
 
-## What It Demonstrates
+## Implementations
 
 - **FIX source** generates realistic tag/value market-data updates.
 - **Feedhandler** parses raw FIX and normalizes quotes/trades.
@@ -15,8 +15,6 @@ This is a portfolio-ready market-data plant that shows the path from exchange-st
 - **HDB** persists historical data using SQLite in the runnable Python version.
 - **Gateway** exposes clean query endpoints for dashboards and downstream clients.
 - **Dashboard** visualizes component throughput, latest book state, live trades, HDB counts, and manual EOD writedown.
-
-The Python version runs out of the box. The `q/` folder contains kdb+/q scripts that mirror the same architecture and are useful for interview discussion or extension into a full q runtime.
 
 ## Run The Demo
 
@@ -176,14 +174,6 @@ flowchart LR
     F --> G["Dashboard"]
     C --> H["Durable TP Log"]
 ```
-
-## Suggested Interview Talking Points
-
-1. **Why tickerplant exists:** it gives durable replay plus fanout, so consumers can restart without losing the market-data stream.
-2. **Why RDB and HDB are separate:** RDB optimizes today's hot mutable state; HDB optimizes historical, partitioned, mostly immutable queries.
-3. **Where backpressure matters:** feedhandler to tickerplant and tickerplant to subscribers need queue sizing, monitoring, and replay strategy.
-4. **Gateway value:** dashboards and clients should query through stable APIs instead of coupling directly to storage internals.
-5. **Production extensions:** schema validation, sequence gap detection, recovery from TP log, auth, metrics, real FIX sessions, and containerized deployment.
 
 ## Project Layout
 
