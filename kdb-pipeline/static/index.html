@@ -1,0 +1,824 @@
+<main class="shell">
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">FIX to kdb+ style market data architecture</p>
+      <h1>Live Market Data Plant</h1>
+    </div>
+    <button id="eodButton" type="button">Run EOD writedown</button>
+  </header>
+
+  <section class="flow" aria-label="Pipeline components" id="componentFlow"></section>
+
+  <section class="panel ops-panel">
+    <div class="panel-head">
+      <h2>Operations Monitor</h2>
+      <span id="healthPill" class="mode-pill">healthy</span>
+    </div>
+    <div class="ops-grid">
+      <div class="ops-tile">
+        <span>Messages/sec</span>
+        <strong id="msgRate">0</strong>
+      </div>
+      <div class="ops-tile">
+        <span>Queue depth</span>
+        <strong id="queueDepth">0</strong>
+      </div>
+      <div class="ops-tile">
+        <span>Subscribers</span>
+        <strong id="subscriberCount">0</strong>
+      </div>
+      <div class="ops-tile">
+        <span>Hot rows</span>
+        <strong id="hotRows">0</strong>
+      </div>
+      <div class="ops-tile">
+        <span>TP log</span>
+        <strong id="tpLogSize">0 KB</strong>
+      </div>
+      <div class="ops-tile">
+        <span>Uptime</span>
+        <strong id="uptime">0s</strong>
+      </div>
+    </div>
+  </section>
+
+  <section class="grid">
+    <article class="panel book">
+      <h2>RDB Latest State</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Symbol</th>
+            <th>Bid</th>
+            <th>Ask</th>
+            <th>Spread</th>
+            <th>Last</th>
+            <th>Size</th>
+          </tr>
+        </thead>
+        <tbody id="bookRows"></tbody>
+      </table>
+    </article>
+
+    <article class="panel">
+      <h2>Live Last Prices</h2>
+      <canvas id="priceChart" width="680" height="280" aria-label="Live price chart"></canvas>
+    </article>
+  </section>
+
+  <section class="grid book-depth-grid">
+    <article class="panel">
+      <h2>L2 Depth Metrics</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Symbol</th>
+            <th>Best Bid</th>
+            <th>Best Ask</th>
+            <th>Spread</th>
+            <th>Bid Depth 5</th>
+            <th>Ask Depth 5</th>
+            <th>Imbalance</th>
+          </tr>
+        </thead>
+        <tbody id="bookMetricRows"></tbody>
+      </table>
+    </article>
+
+    <article class="panel">
+      <div class="panel-head">
+        <h2>Top 5 Book</h2>
+        <select id="bookSymbolSelect" aria-label="Book symbol"></select>
+      </div>
+      <div class="ladder">
+        <table>
+          <thead>
+            <tr>
+              <th>Bid Size</th>
+              <th>Bid</th>
+              <th>Ask</th>
+              <th>Ask Size</th>
+            </tr>
+          </thead>
+          <tbody id="bookLadderRows"></tbody>
+        </table>
+      </div>
+    </article>
+  </section>
+
+  <section class="grid">
+    <article class="panel">
+      <h2>Recent Trades</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Symbol</th>
+            <th>Price</th>
+            <th>Size</th>
+          </tr>
+        </thead>
+        <tbody id="tradeRows"></tbody>
+      </table>
+    </article>
+
+    <article class="panel">
+      <h2>HDB / Gateway</h2>
+      <div class="statline">
+        <span>Persisted trades</span>
+        <strong id="hdbTrades">0</strong>
+      </div>
+      <div class="statline">
+        <span>Persisted quotes</span>
+        <strong id="hdbQuotes">0</strong>
+      </div>
+      <div class="statline">
+        <span>Last writedown</span>
+        <strong id="lastEod">Not yet run</strong>
+      </div>
+      <pre id="gatewayExample">GET /api/snapshot</pre>
+    </article>
+  </section>
+
+  <section class="panel quality-panel">
+    <div class="panel-head">
+      <h2>Sequence Monitor</h2>
+      <span id="sequenceMode" class="mode-pill">lenient</span>
+    </div>
+    <div class="quality-grid">
+      <div class="statline">
+        <span>Expected next seq</span>
+        <strong id="expectedSeq">-</strong>
+      </div>
+      <div class="statline">
+        <span>Last seen seq</span>
+        <strong id="lastSeenSeq">-</strong>
+      </div>
+      <div class="statline">
+        <span>Detected gaps</span>
+        <strong id="gapCount">0</strong>
+      </div>
+      <div class="statline">
+        <span>Duplicates dropped</span>
+        <strong id="duplicateCount">0</strong>
+      </div>
+      <div class="statline">
+        <span>Simulated missing seqs</span>
+        <strong id="simulatedSkips">0</strong>
+      </div>
+      <div class="statline">
+        <span>Rejected messages</span>
+        <strong id="rejectedCount">0</strong>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Missing From</th>
+          <th>Missing To</th>
+          <th>Count</th>
+          <th>Seen Seq</th>
+          <th>Detected</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="gapRows"></tbody>
+    </table>
+  </section>
+
+  <section class="panel latency-panel">
+    <div class="panel-head">
+      <h2>Latency Percentiles</h2>
+      <span class="mode-pill">rolling 1,000 samples</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Hop</th>
+          <th>p50</th>
+          <th>p95</th>
+          <th>p99</th>
+          <th>Max</th>
+          <th>Samples</th>
+        </tr>
+      </thead>
+      <tbody id="latencyRows"></tbody>
+    </table>
+  </section>
+
+  <section class="panel benchmark-panel">
+    <div class="panel-head">
+      <h2>Processing Speed Lab</h2>
+      <div class="benchmark-controls">
+        <select id="benchmarkRows" aria-label="Benchmark row count">
+          <option value="1000">1,000 rows</option>
+          <option value="10000">10,000 rows</option>
+          <option value="50000" selected>50,000 rows</option>
+          <option value="100000">100,000 rows</option>
+          <option value="500000">500,000 rows</option>
+          <option value="1000000">1,000,000 rows</option>
+        </select>
+        <button id="benchmarkButton" type="button">Run benchmark</button>
+      </div>
+    </div>
+    <div id="benchmarkStatus" class="benchmark-status">Click run to compare pandas, NumPy, and q over the same simulated market-data rows.</div>
+    <div id="benchmarkBars" class="benchmark-bars"></div>
+    <table class="benchmark-table">
+      <thead>
+        <tr>
+          <th>Engine</th>
+          <th>Stage</th>
+          <th>Time</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="benchmarkRowsBody"></tbody>
+    </table>
+  </section>
+</main>
+
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #0f1115;
+    --panel: #191d24;
+    --text: #edf1f7;
+    --muted: #9aa7b8;
+    --line: #303846;
+    --accent: #3fcf8e;
+    --accent-2: #6ea8fe;
+    --warn: #f4c95d;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  .shell {
+    width: min(1180px, calc(100% - 32px));
+    margin: 0 auto;
+    padding: 28px 0 40px;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .eyebrow {
+    margin: 0 0 6px;
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  h1,
+  h2 {
+    margin: 0;
+    font-weight: 650;
+  }
+
+  h1 {
+    font-size: clamp(30px, 5vw, 54px);
+  }
+
+  h2 {
+    margin-bottom: 14px;
+    font-size: 18px;
+  }
+
+  button {
+    min-height: 42px;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    padding: 0 16px;
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .flow {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .node,
+  .panel {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+  }
+
+  .node {
+    position: relative;
+    min-height: 116px;
+    padding: 14px;
+  }
+
+  .node:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: -10px;
+    width: 10px;
+    border-top: 2px solid var(--accent-2);
+  }
+
+  .node b {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 15px;
+  }
+
+  .node strong {
+    display: block;
+    font-size: 25px;
+  }
+
+  .node span {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(320px, 0.8fr);
+    gap: 18px;
+    margin-top: 18px;
+  }
+
+  .panel {
+    padding: 18px;
+    overflow: hidden;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  th,
+  td {
+    padding: 9px 8px;
+    border-bottom: 1px solid var(--line);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  th:first-child,
+  td:first-child,
+  th:nth-child(2),
+  td:nth-child(2) {
+    text-align: left;
+  }
+
+  th {
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  canvas {
+    width: 100%;
+    height: 280px;
+    display: block;
+  }
+
+  .statline {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .statline span {
+    color: var(--muted);
+  }
+
+  .statline strong {
+    text-align: right;
+  }
+
+  pre {
+    overflow-x: auto;
+    margin: 18px 0 0;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    color: var(--accent);
+  }
+
+  select {
+    min-height: 42px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 0 12px;
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+  }
+
+  .benchmark-panel {
+    margin-top: 18px;
+  }
+
+  .book-depth-grid {
+    grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.65fr);
+  }
+
+  .ladder td:nth-child(2) {
+    color: var(--accent);
+  }
+
+  .ladder td:nth-child(3) {
+    color: var(--accent-2);
+  }
+
+  .ops-panel {
+    margin-bottom: 18px;
+  }
+
+  .ops-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .ops-tile {
+    min-height: 82px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 12px;
+  }
+
+  .ops-tile span {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .ops-tile strong {
+    display: block;
+    margin-top: 8px;
+    font-size: 21px;
+  }
+
+  .quality-panel {
+    margin-top: 18px;
+  }
+
+  .latency-panel {
+    margin-top: 18px;
+  }
+
+  .quality-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 18px;
+    margin-bottom: 16px;
+  }
+
+  .mode-pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    padding: 0 12px;
+    color: var(--accent);
+    font-size: 13px;
+    text-transform: uppercase;
+  }
+
+  .panel-head,
+  .benchmark-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .benchmark-status {
+    margin: 4px 0 16px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .benchmark-bars {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .bar-row {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr) 90px;
+    gap: 10px;
+    align-items: center;
+    font-size: 14px;
+  }
+
+  .bar-track {
+    height: 14px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--line) 65%, transparent);
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    width: var(--bar-width);
+    min-width: 3px;
+    border-radius: 999px;
+    background: var(--accent-2);
+  }
+
+  .benchmark-table th:first-child,
+  .benchmark-table td:first-child,
+  .benchmark-table th:nth-child(2),
+  .benchmark-table td:nth-child(2) {
+    text-align: left;
+  }
+
+  @media (max-width: 900px) {
+    .flow,
+    .ops-grid,
+    .grid,
+    .quality-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .node:not(:last-child)::after {
+      display: none;
+    }
+
+    .topbar {
+      align-items: stretch;
+      flex-direction: column;
+    }
+  }
+</style>
+
+<script>
+  const bookRows = document.getElementById("bookRows");
+  const tradeRows = document.getElementById("tradeRows");
+  const componentFlow = document.getElementById("componentFlow");
+  const hdbTrades = document.getElementById("hdbTrades");
+  const hdbQuotes = document.getElementById("hdbQuotes");
+  const lastEod = document.getElementById("lastEod");
+  const eodButton = document.getElementById("eodButton");
+  const bookMetricRows = document.getElementById("bookMetricRows");
+  const bookSymbolSelect = document.getElementById("bookSymbolSelect");
+  const bookLadderRows = document.getElementById("bookLadderRows");
+  const healthPill = document.getElementById("healthPill");
+  const msgRate = document.getElementById("msgRate");
+  const queueDepth = document.getElementById("queueDepth");
+  const subscriberCount = document.getElementById("subscriberCount");
+  const hotRows = document.getElementById("hotRows");
+  const tpLogSize = document.getElementById("tpLogSize");
+  const uptime = document.getElementById("uptime");
+  const benchmarkButton = document.getElementById("benchmarkButton");
+  const expectedSeq = document.getElementById("expectedSeq");
+  const lastSeenSeq = document.getElementById("lastSeenSeq");
+  const gapCount = document.getElementById("gapCount");
+  const duplicateCount = document.getElementById("duplicateCount");
+  const simulatedSkips = document.getElementById("simulatedSkips");
+  const rejectedCount = document.getElementById("rejectedCount");
+  const sequenceMode = document.getElementById("sequenceMode");
+  const gapRows = document.getElementById("gapRows");
+  const latencyRows = document.getElementById("latencyRows");
+  const benchmarkRowsSelect = document.getElementById("benchmarkRows");
+  const benchmarkStatus = document.getElementById("benchmarkStatus");
+  const benchmarkBars = document.getElementById("benchmarkBars");
+  const benchmarkRowsBody = document.getElementById("benchmarkRowsBody");
+  const canvas = document.getElementById("priceChart");
+  const ctx = canvas.getContext("2d");
+  const series = new Map();
+  const colors = ["#3fcf8e", "#6ea8fe", "#f4c95d", "#ff8f70", "#b18cff", "#7bdff2"];
+  let selectedBookSymbol = "";
+
+  function fmt(value) {
+    return value === undefined || value === null ? "-" : Number(value).toFixed(2);
+  }
+
+  function shortTime(ts) {
+    if (!ts) return "Not yet run";
+    return new Date(ts).toLocaleTimeString();
+  }
+
+  function fmtMs(value) {
+    return value === undefined || value === null ? "-" : `${Number(value).toFixed(3)} ms`;
+  }
+
+  function fmtInt(value) {
+    return value === undefined || value === null ? "-" : Number(value).toLocaleString();
+  }
+
+  function fmtPct(value) {
+    return value === undefined || value === null ? "-" : `${(Number(value) * 100).toFixed(1)}%`;
+  }
+
+  function fmtUptime(seconds) {
+    if (seconds < 60) return `${Math.round(seconds)}s`;
+    const minutes = Math.floor(seconds / 60);
+    const rest = Math.round(seconds % 60);
+    return `${minutes}m ${rest}s`;
+  }
+
+  function drawChart(prices) {
+    const width = canvas.width;
+    const height = canvas.height;
+    ctx.clearRect(0, 0, width, height);
+    prices.forEach((row) => {
+      if (!series.has(row.symbol)) series.set(row.symbol, []);
+      const points = series.get(row.symbol);
+      points.push(row.price);
+      if (points.length > 80) points.shift();
+    });
+    const all = Array.from(series.values()).flat().filter((v) => v > 0);
+    if (!all.length) return;
+    const min = Math.min(...all) * 0.999;
+    const max = Math.max(...all) * 1.001;
+    ctx.strokeStyle = "#303846";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 5; i++) {
+      const y = 20 + (i * (height - 44)) / 4;
+      ctx.beginPath();
+      ctx.moveTo(42, y);
+      ctx.lineTo(width - 12, y);
+      ctx.stroke();
+    }
+    Array.from(series.entries()).forEach(([symbol, points], index) => {
+      ctx.strokeStyle = colors[index % colors.length];
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      points.forEach((point, i) => {
+        const x = 42 + (i * (width - 60)) / 79;
+        const y = height - 24 - ((point - min) / (max - min || 1)) * (height - 48);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      const last = points[points.length - 1];
+      ctx.fillStyle = colors[index % colors.length];
+      ctx.fillText(`${symbol} ${last.toFixed(2)}`, 48 + (index % 3) * 160, 18 + Math.floor(index / 3) * 16);
+    });
+  }
+
+  async function refresh() {
+    const response = await fetch("/api/snapshot", { cache: "no-store" });
+    const data = await response.json();
+    componentFlow.innerHTML = data.components
+      .map((item) => `<div class="node"><b>${item.name}</b><strong>${item.metric}</strong><span>${item.label}</span></div>`)
+      .join("");
+    bookRows.innerHTML = data.rdb.symbols
+      .map(
+        (row) => `<tr><td>${row.symbol}</td><td>${fmt(row.bid)}</td><td>${fmt(row.ask)}</td><td>${fmt(row.spread)}</td><td>${fmt(row.last)}</td><td>${row.last_size || "-"}</td></tr>`
+      )
+      .join("");
+    renderOrderBook(data.order_book);
+    tradeRows.innerHTML = data.rdb.trades
+      .slice(0, 14)
+      .map((row) => `<tr><td>${shortTime(row.receive_ts)}</td><td>${row.symbol}</td><td>${fmt(row.price)}</td><td>${row.size}</td></tr>`)
+      .join("");
+    hdbTrades.textContent = data.hdb.trades;
+    hdbQuotes.textContent = data.hdb.quotes;
+    lastEod.textContent = shortTime(data.last_eod.ts);
+    healthPill.textContent = data.monitoring.health;
+    msgRate.textContent = data.monitoring.messages_per_second.toFixed(2);
+    queueDepth.textContent = data.monitoring.queue_depth;
+    subscriberCount.textContent = data.monitoring.subscribers;
+    hotRows.textContent = data.monitoring.hot_rows;
+    tpLogSize.textContent = `${data.monitoring.tp_log_kb.toFixed(1)} KB`;
+    uptime.textContent = fmtUptime(data.monitoring.uptime_seconds);
+    expectedSeq.textContent = data.data_quality.expected_seq;
+    lastSeenSeq.textContent = data.data_quality.last_seen_seq;
+    gapCount.textContent = data.data_quality.gap_count;
+    duplicateCount.textContent = data.data_quality.duplicates;
+    simulatedSkips.textContent = data.data_quality.simulated_skips;
+    rejectedCount.textContent = data.data_quality.rejected;
+    sequenceMode.textContent = data.data_quality.mode;
+    gapRows.innerHTML = data.data_quality.recent_gaps.length
+      ? data.data_quality.recent_gaps
+          .map((gap) => `<tr><td>${gap.from}</td><td>${gap.to}</td><td>${gap.missing}</td><td>${gap.seen}</td><td>${shortTime(gap.detected_at)}</td><td>${gap.action}</td></tr>`)
+          .join("")
+      : `<tr><td colspan="6">No sequence gaps detected yet.</td></tr>`;
+    const hopLabels = {
+      source_to_feedhandler: "FIX source → Feedhandler",
+      feedhandler_to_tickerplant: "Feedhandler → Tickerplant",
+      tickerplant_to_rdb: "Tickerplant → RDB",
+      source_to_rdb: "End-to-end source → RDB",
+    };
+    latencyRows.innerHTML = Object.entries(data.latency)
+      .map(([name, row]) => `<tr><td>${hopLabels[name] || name}</td><td>${fmtMs(row.p50)}</td><td>${fmtMs(row.p95)}</td><td>${fmtMs(row.p99)}</td><td>${fmtMs(row.max)}</td><td>${row.samples}</td></tr>`)
+      .join("");
+    drawChart(data.prices);
+  }
+
+  function renderOrderBook(book) {
+    const summaries = book.summaries || [];
+    if (!selectedBookSymbol && summaries.length) selectedBookSymbol = summaries[0].symbol;
+    if (selectedBookSymbol && !book.ladders[selectedBookSymbol] && summaries.length) selectedBookSymbol = summaries[0].symbol;
+    bookSymbolSelect.innerHTML = summaries.map((row) => `<option value="${row.symbol}" ${row.symbol === selectedBookSymbol ? "selected" : ""}>${row.symbol}</option>`).join("");
+    bookMetricRows.innerHTML = summaries.length
+      ? summaries
+          .map(
+            (row) =>
+              `<tr><td>${row.symbol}</td><td>${fmt(row.best_bid)}</td><td>${fmt(row.best_ask)}</td><td>${fmt(row.spread)}</td><td>${fmtInt(row.bid_depth)}</td><td>${fmtInt(row.ask_depth)}</td><td>${fmtPct(row.imbalance)}</td></tr>`
+          )
+          .join("")
+      : `<tr><td colspan="7">Waiting for quote updates.</td></tr>`;
+    const ladder = book.ladders[selectedBookSymbol];
+    if (!ladder) {
+      bookLadderRows.innerHTML = `<tr><td colspan="4">Waiting for book levels.</td></tr>`;
+      return;
+    }
+    const rows = [];
+    for (let i = 0; i < book.depth; i++) {
+      const bid = ladder.bids[i];
+      const ask = ladder.asks[i];
+      rows.push(`<tr><td>${bid ? fmtInt(bid.size) : "-"}</td><td>${bid ? fmt(bid.price) : "-"}</td><td>${ask ? fmt(ask.price) : "-"}</td><td>${ask ? fmtInt(ask.size) : "-"}</td></tr>`);
+    }
+    bookLadderRows.innerHTML = rows.join("");
+  }
+
+  eodButton.addEventListener("click", async () => {
+    eodButton.disabled = true;
+    await fetch("/api/eod", { method: "POST" });
+    eodButton.disabled = false;
+    await refresh();
+  });
+
+  bookSymbolSelect.addEventListener("change", () => {
+    selectedBookSymbol = bookSymbolSelect.value;
+  });
+
+  function renderBenchmark(data) {
+    const runnable = data.results.filter((row) => row.ms !== null);
+    const maxMs = Math.max(...runnable.map((row) => row.ms), 1);
+    benchmarkStatus.textContent = `${data.rows.toLocaleString()} rows generated in ${data.generated_ms.toFixed(2)} ms. Last run: ${shortTime(data.ran_at)}.`;
+    benchmarkBars.innerHTML = data.results
+      .map((row) => {
+        const width = row.ms === null ? 0 : Math.max(3, (row.ms / maxMs) * 100);
+        const label = row.ms === null ? "skipped" : `${row.ms.toFixed(2)} ms`;
+        return `<div class="bar-row"><span>${row.engine}</span><div class="bar-track"><div class="bar-fill" style="--bar-width:${width}%"></div></div><strong>${label}</strong></div>`;
+      })
+      .join("");
+    benchmarkRowsBody.innerHTML = data.results
+      .map((row) => `<tr><td>${row.engine}</td><td>${row.stage}</td><td>${row.ms === null ? "-" : `${row.ms.toFixed(2)} ms`}</td><td>${row.status}</td></tr>`)
+      .join("");
+  }
+
+  let benchmarkRunning = false;
+
+  async function runBenchmark() {
+    if (benchmarkRunning) return;
+    benchmarkRunning = true;
+    benchmarkButton.disabled = true;
+    benchmarkStatus.textContent = "Running benchmark...";
+    if (!benchmarkRowsBody.children.length) {
+      benchmarkBars.innerHTML = "";
+      benchmarkRowsBody.innerHTML = "";
+    }
+    try {
+      const rows = benchmarkRowsSelect.value;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 30000);
+      const response = await fetch(`/api/benchmark?rows=${rows}`, { cache: "no-store", signal: controller.signal });
+      clearTimeout(timeout);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      renderBenchmark(await response.json());
+    } catch (error) {
+      benchmarkStatus.textContent = `Benchmark failed or timed out: ${error}`;
+    } finally {
+      benchmarkButton.disabled = false;
+      benchmarkRunning = false;
+    }
+  }
+
+  benchmarkButton.addEventListener("click", runBenchmark);
+
+  refresh();
+  runBenchmark();
+  setInterval(refresh, 1000);
+  setInterval(runBenchmark, 15000);
+</script>

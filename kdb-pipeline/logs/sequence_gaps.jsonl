@@ -1,0 +1,16 @@
+{"from":64,"to":65,"missing":2,"seen":66,"detected_at":"2026-07-26T16:56:41.168+00:00","mode":"lenient","action":"logged gap and published newer message"}
+{"from":138,"to":138,"missing":1,"seen":139,"detected_at":"2026-07-26T16:56:50.450+00:00","mode":"lenient","action":"logged gap and published newer message"}
+{"from":250,"to":252,"missing":3,"seen":253,"detected_at":"2026-07-26T16:57:04.767+00:00","mode":"lenient","action":"logged gap and published newer message"}
+{"from":376,"to":378,"missing":3,"seen":379,"detected_at":"2026-07-26T16:57:20.689+00:00","mode":"lenient","action":"logged gap and published newer message"}
+{"from":400,"to":402,"missing":3,"seen":403,"detected_at":"2026-07-26T16:57:23.409+00:00","mode":"lenient","action":"logged gap and published newer message"}
+{"from":454,"to":455,"missing":2,"seen":456,"detected_at":"2026-07-26T16:57:29.995+00:00","mode":"lenient","action":"logged gap and published newer message"}
+{"from":530,"to":530,"missing":1,"seen":531,"detected_at":"2026-07-26T16:57:39.552+00:00","mode":"lenient","action":"logged gap and published newer message"}
+{"from":538,"to":538,"missing":1,"seen":539,"detected_at":"2026-07-26T16:57:40.456+00:00","mode":"lenient","action":"logged gap and published newer message"}
+{"from":545,"to":547,"missing":3,"seen":548,"detected_at":"2026-07-26T16:57:41.230+00:00","mode":"lenient","action":"logged gap and published newer message"}
+{"from":630,"to":631,"missing":2,"seen":632,"detected_at":"2026-07-26T16:57:51.794+00:00","mode":"lenient","action":"logged gap and published newer message"}
+{"from":646,"to":648,"missing":3,"seen":649,"detected_at":"2026-07-26T16:57:53.605+00:00","mode":"lenient","action":"logged gap and published newer message"}
+{"from":673,"to":675,"missing":3,"seen":676,"detected_at":"2026-07-26T16:57:56.705+00:00","mode":"lenient","action":"logged gap and published newer message"}
+{"from":8,"to":8,"missing":1,"seen":9,"detected_at":"2026-07-26T17:41:33.320+00:00","mode":"lenient","action":"logged gap and published newer message"}
+{"from":29,"to":31,"missing":3,"seen":32,"detected_at":"2026-07-26T17:41:35.898+00:00","mode":"lenient","action":"logged gap and published newer message"}
+{"from":49,"to":49,"missing":1,"seen":50,"detected_at":"2026-07-26T17:41:38.086+00:00","mode":"lenient","action":"logged gap and published newer message"}
+{"from":198,"to":200,"missing":3,"seen":201,"detected_at":"2026-07-26T17:41:57.255+00:00","mode":"lenient","action":"logged gap and published newer message"}
